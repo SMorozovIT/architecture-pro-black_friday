@@ -5,76 +5,16 @@
 Запустите контейнеры:
 
 ```shell
-docker compose up -d --build
+docker compose up -d
 ```
 
-## Инициализация шардирования
-
-Сначала инициализируйте config server:
-
-```shell
-docker compose exec -T configSrv mongosh --port 27017 --quiet <<EOF
-rs.initiate({
-  _id: "config_server",
-  configsvr: true,
-  members: [
-    { _id: 0, host: "configSrv:27017" }
-  ]
-})
-EOF
-```
-
-Затем инициализируйте первый шард:
-
-```shell
-docker compose exec -T shard1 mongosh --port 27018 --quiet <<EOF
-rs.initiate({
-  _id: "shard1",
-  members: [
-    { _id: 0, host: "shard1:27018" }
-  ]
-})
-EOF
-```
-
-Инициализируйте второй шард:
-
-```shell
-docker compose exec -T shard2 mongosh --port 27019 --quiet <<EOF
-rs.initiate({
-  _id: "shard2",
-  members: [
-    { _id: 0, host: "shard2:27019" }
-  ]
-})
-EOF
-```
-
-Подождите несколько секунд, чтобы replica set успели перейти в рабочее состояние, и добавьте шарды в кластер:
-
-```shell
-docker compose exec -T mongos mongosh --port 27017 --quiet <<EOF
-sh.addShard("shard1/shard1:27018")
-sh.addShard("shard2/shard2:27019")
-EOF
-```
-
-Включите шардирование для базы `somedb` и коллекции `helloDoc`:
-
-```shell
-docker compose exec -T mongos mongosh --port 27017 --quiet <<EOF
-sh.enableSharding("somedb")
-use somedb
-db.helloDoc.createIndex({ age: "hashed" })
-sh.shardCollection("somedb.helloDoc", { age: "hashed" })
-EOF
-```
-
-Заполните коллекцию тестовыми данными:
+Инициализируйте шардирование и заполните коллекцию тестовыми данными:
 
 ```shell
 ./scripts/mongo-init.sh
 ```
+
+Скрипт сам инициализирует config server, оба шарда, добавляет шарды в кластер, включает шардирование для `somedb.helloDoc` и вставляет 1000 тестовых документов.
 
 ## Проверка
 
@@ -87,8 +27,8 @@ http://localhost:8080
 В ответе должны быть:
 
 - `mongo_topology_type: Sharded`
-- `collections.helloDoc.documents_count` со значением не меньше `1000`
-- `collections.helloDoc.shards` с количеством документов по каждому шарду
+- `collections.helloDoc.documents_count` со значением `1000`
+- `shards` с двумя шардами: `shard1` и `shard2`
 
 Количество документов можно проверить и через MongoDB:
 

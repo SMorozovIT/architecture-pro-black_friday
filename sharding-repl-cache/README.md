@@ -5,80 +5,16 @@
 Запустите контейнеры:
 
 ```shell
-docker compose up -d --build
+docker compose up -d
 ```
 
-## Инициализация репликации и шардирования
-
-Сначала инициализируйте config server:
-
-```shell
-docker compose exec -T configSrv mongosh --port 27017 --quiet <<EOF
-rs.initiate({
-  _id: "config_server",
-  configsvr: true,
-  members: [
-    { _id: 0, host: "configSrv:27017" }
-  ]
-})
-EOF
-```
-
-Инициализируйте replica set для первого шарда:
-
-```shell
-docker compose exec -T shard1-1 mongosh --port 27018 --quiet <<EOF
-rs.initiate({
-  _id: "shard1",
-  members: [
-    { _id: 0, host: "shard1-1:27018" },
-    { _id: 1, host: "shard1-2:27018" },
-    { _id: 2, host: "shard1-3:27018" }
-  ]
-})
-EOF
-```
-
-Инициализируйте replica set для второго шарда:
-
-```shell
-docker compose exec -T shard2-1 mongosh --port 27019 --quiet <<EOF
-rs.initiate({
-  _id: "shard2",
-  members: [
-    { _id: 0, host: "shard2-1:27019" },
-    { _id: 1, host: "shard2-2:27019" },
-    { _id: 2, host: "shard2-3:27019" }
-  ]
-})
-EOF
-```
-
-Подождите несколько секунд, чтобы replica set успели выбрать primary, и добавьте шарды в кластер:
-
-```shell
-docker compose exec -T mongos mongosh --port 27017 --quiet <<EOF
-sh.addShard("shard1/shard1-1:27018,shard1-2:27018,shard1-3:27018")
-sh.addShard("shard2/shard2-1:27019,shard2-2:27019,shard2-3:27019")
-EOF
-```
-
-Включите шардирование для базы `somedb` и коллекции `helloDoc`:
-
-```shell
-docker compose exec -T mongos mongosh --port 27017 --quiet <<EOF
-sh.enableSharding("somedb")
-use somedb
-db.helloDoc.createIndex({ age: "hashed" })
-sh.shardCollection("somedb.helloDoc", { age: "hashed" })
-EOF
-```
-
-Заполните коллекцию тестовыми данными:
+Инициализируйте репликацию, шардирование и заполните коллекцию тестовыми данными:
 
 ```shell
 ./scripts/mongo-init.sh
 ```
+
+Скрипт сам инициализирует config server, replica set для обоих шардов, добавляет шарды в кластер, включает шардирование для `somedb.helloDoc` и вставляет 1000 тестовых документов. Redis поднимается вместе с остальными контейнерами.
 
 ## Проверка приложения
 
@@ -91,9 +27,8 @@ http://localhost:8080
 В ответе должны быть:
 
 - `mongo_topology_type: Sharded`
-- `collections.helloDoc.documents_count` со значением не меньше `1000`
-- `collections.helloDoc.shards` с количеством документов по каждому шарду
-- `shard_replicas`, где у `shard1` и `shard2` указано по `3` реплики
+- `collections.helloDoc.documents_count` со значением `1000`
+- `shards` с двумя шардами: `shard1` и `shard2`
 - `cache_enabled: true`
 
 ## Проверка кеширования
