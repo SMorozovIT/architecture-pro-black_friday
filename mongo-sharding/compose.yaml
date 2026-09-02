@@ -3,28 +3,28 @@ name: mongo-sharding
 services:
   configSrv:
     container_name: configSrv
-    image: dh-mirror.gitverse.ru/mongo:latest
+    image: dh-mirror.gitverse.ru/mongo:7.0.14
     command: mongod --configsvr --replSet config_server --port 27017 --bind_ip_all
     volumes:
       - configSrv_data_container:/data/db
 
   shard1:
     container_name: shard1
-    image: dh-mirror.gitverse.ru/mongo:latest
+    image: dh-mirror.gitverse.ru/mongo:7.0.14
     command: mongod --shardsvr --replSet shard1 --port 27018 --bind_ip_all
     volumes:
       - shard1_data_container:/data/db
 
   shard2:
     container_name: shard2
-    image: dh-mirror.gitverse.ru/mongo:latest
+    image: dh-mirror.gitverse.ru/mongo:7.0.14
     command: mongod --shardsvr --replSet shard2 --port 27019 --bind_ip_all
     volumes:
       - shard2_data_container:/data/db
 
   mongos:
     container_name: mongos
-    image: dh-mirror.gitverse.ru/mongo:latest
+    image: dh-mirror.gitverse.ru/mongo:7.0.14
     command: mongos --configdb config_server/configSrv:27017 --port 27017 --bind_ip_all
     depends_on:
       - configSrv
